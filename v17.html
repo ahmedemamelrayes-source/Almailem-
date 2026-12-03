@@ -52,7 +52,7 @@ textarea{min-height:110px;resize:vertical}
 <script>
 const SB_URL='https://ugxavgsprxovsifzihqz.supabase.co',
       SB_KEY='sb_publishable_tRUJDDRxZfBMA9WnuB6zuQ_2nnho62X',
-      VER='v1.7 · 2026-11-25';
+      VER='v1.8 · 2026-12-03';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),
   esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
@@ -76,7 +76,9 @@ async function load(){
   const [ca,ai,mt]=await Promise.all([bsel('custom_accounts',q=>q.order('created_at',{ascending:true})),bsel('account_items',q=>q.order('item_date',{ascending:true})),bsel('materials',q=>q.order('entry_date',{ascending:true}))]);
   S.CA=ca.error?[]:(ca.data||[]);S.AI=ai.error?[]:(ai.data||[]);S.MT=mt.error?[]:(mt.data||[]);
   const rcv=await bsel('receivables',q=>q.order('entry_date',{ascending:false}));S.RC=rcv.error?[]:(rcv.data||[]);
-  S.P=p.data||[];S.E=e.data||[];S.I=i.data||[];S.K=k.data||[];S.CS=cs.data||[];S.st=st.data||{};S.me=me.data;
+  S.P=p.data||[];S.E=e.data||[];S.I=i.data||[];S.K=k.data||[];S.st=st.data||{};S.me=me.data;
+  /* المصروفات المربوطة بمقاول تُضاف على المدفوع وتُخصم من المتبقي */
+  S.CS=(cs.data||[]).map(c=>{const x=sum(S.E.filter(r=>r.contract_id===c.contract_id),'actual');return x?{...c,total_paid:(+c.total_paid||0)+x,remaining:(+c.remaining||0)-x}:c});
   if(S.pid!=='all'&&!S.P.find(x=>x.id===S.pid))S.pid='all';
   render();
 }
@@ -100,21 +102,30 @@ function home(){
   <div class="card"><b>حسب الشهر</b><div class="row k"><span>الشهر</span><span>مدخلات</span><span>مصروفات</span></div>${Object.keys(mo).sort().reverse().map(m=>`<div class="row"><span>${m}</span><span class="ok">${f3(mo[m].i)}</span><span class="no">${f3(mo[m].e)}</span></div>`).join('')||'<div class="k">لا توجد بيانات بعد</div>'}</div>${ex.length?`<p class="k">أشهر مستبعدة من الحسابات: ${ex.join('، ')}</p>`:''}`;
 }
 
+/* اسم المقاول لعقد معيّن (للعرض في الحسابات) */
+const cname=id=>{const c=S.CS.find(x=>x.contract_id===id);return c?((c.contractor_name||'(بدون اسم)')+(c.trade?' - '+c.trade:'')):''};
+/* خيارات المقاولين: عقود المشروع المختار فقط حتى لا تتخلط المشاريع */
+function copts(pid,sel){
+  const L=S.CS.filter(c=>c.project_id===pid);
+  return `<option value="">— بدون مقاول (مصروف مكتب) —</option>`+L.map(c=>`<option value="${c.contract_id}" ${c.contract_id===sel?'selected':''}>${esc(c.contractor_name||'(بدون اسم)')}${c.trade?' · '+esc(c.trade):''}</option>`).join('');
+}
+function fpch(){const s=$('#fc');if(s)s.innerHTML=copts($('#fp').value,'')}
+
 function acc(){
   const ex=S.kind==='exp',L=(ex?S.E:S.I).filter(inP);
   return `<div class="g"><button class="${ex?'':'s'}" onclick="kind('exp')">مصروفات</button><button class="${ex?'s':''}" onclick="kind('inc')">مدخلات</button></div><p>${W()?'<button onclick="frm()">إضافة حركة</button>':''}</p>${S.form?form():''}
-  <div class="card">${L.slice(0,150).map(r=>`<div class="row"><div>${esc(r.description)}<div class="k">${r.entry_date} · ${esc(pname(r.project_id))}${r.kind==='pending'?' · معلّق':''}${r.needs_review?' · للمراجعة':''}</div></div><div><div class="amt">${f3(ex?r.actual:r.amount)}</div>${W()?`<a onclick="frm('${r.id}')">تعديل</a> <a class="no" onclick="del('${r.id}')">حذف</a>`:''}</div></div>`).join('')||'<div class="k">لا توجد حركات. اضغط إضافة حركة لتسجيل أول واحدة.</div>'}</div>`;
+  <div class="card">${L.slice(0,150).map(r=>`<div class="row"><div>${esc(r.description)}<div class="k">${r.entry_date} · ${esc(pname(r.project_id))}${r.kind==='pending'?' · معلّق':''}${r.needs_review?' · للمراجعة':''}${ex&&r.contract_id?' · مقاول: '+esc(cname(r.contract_id)):''}</div></div><div><div class="amt">${f3(ex?r.actual:r.amount)}</div>${W()?`<a onclick="frm('${r.id}')">تعديل</a> <a class="no" onclick="del('${r.id}')">حذف</a>`:''}</div></div>`).join('')||'<div class="k">لا توجد حركات. اضغط إضافة حركة لتسجيل أول واحدة.</div>'}</div>`;
 }
 function form(){
-  const ex=S.kind==='exp',r=S.form.r||{},dp=r.project_id||(S.pid!=='all'?S.pid:'');
-  return `<div class="card"><label>المشروع</label><select id="fp">${S.P.map(p=>`<option value="${p.id}" ${p.id===dp?'selected':''}>${esc(p.name)}</option>`).join('')}</select><label>التاريخ</label><input id="fd" type="date" value="${r.entry_date||today()}"><label>البيان</label><input id="fs" value="${esc(r.description)}"><label>المبلغ (د.ك)</label><input id="fa" type="number" step="0.001" inputmode="decimal" value="${ex?(r.actual??''):(r.amount??'')}">${ex?'':`<label>النوع</label><select id="fk"><option value="cash" ${r.kind!=='pending'?'selected':''}>نقدي</option><option value="pending" ${r.kind==='pending'?'selected':''}>معلّق</option></select>`}<p><button onclick="save()">حفظ</button> <button class="s" onclick="frm(null,1)">إلغاء</button></p></div>`;
+  const ex=S.kind==='exp',r=S.form.r||{},dp=r.project_id||(S.pid!=='all'?S.pid:(S.P[0]||{}).id||'');
+  return `<div class="card"><label>المشروع</label><select id="fp" ${ex?'onchange="fpch()"':''}>${S.P.map(p=>`<option value="${p.id}" ${p.id===dp?'selected':''}>${esc(p.name)}</option>`).join('')}</select><label>التاريخ</label><input id="fd" type="date" value="${r.entry_date||today()}"><label>البيان</label><input id="fs" value="${esc(r.description)}"><label>المبلغ (د.ك)</label><input id="fa" type="number" step="0.001" inputmode="decimal" value="${ex?(r.actual??''):(r.amount??'')}">${ex?`<label>ربط بمقاول (اختياري)</label><select id="fc">${copts(dp,r.contract_id)}</select><div class="k">لو اخترت مقاول، المصروف يتحسب تلقائياً دفعة على عقده ويظهر في حسابه.</div>`:`<label>النوع</label><select id="fk"><option value="cash" ${r.kind!=='pending'?'selected':''}>نقدي</option><option value="pending" ${r.kind==='pending'?'selected':''}>معلّق</option></select>`}<p><button onclick="save()">حفظ</button> <button class="s" onclick="frm(null,1)">إلغاء</button></p></div>`;
 }
 function frm(id,c){S.form=c?null:{id,r:id?(S.kind==='exp'?S.E:S.I).find(x=>x.id===id):null};render()}
 async function save(){
   const ex=S.kind==='exp',d=$('#fd').value,a=parseFloat($('#fa').value),s=$('#fs').value.trim(),p=$('#fp').value;
   if(!d||!s||isNaN(a)||!p)return alert('أكمل المشروع والتاريخ والبيان والمبلغ');
   const o={project_id:p,entry_date:d,month:d.slice(0,7),description:s};
-  if(ex)o.actual=a;else{o.amount=a;o.kind=$('#fk').value}
+  if(ex){o.actual=a;o.contract_id=($('#fc')&&$('#fc').value)||null}else{o.amount=a;o.kind=$('#fk').value}
   const t=ex?'expenses':'income',q=S.form.id?sb.from(t).update(o).eq('id',S.form.id):sb.from(t).insert(o);
   if(err((await q).error))return;S.form=null;load();
 }
@@ -158,7 +169,10 @@ function cdet(){
     const p=ep||{};
     form=`<div class="card"><label>التاريخ</label><input id="pd" type="date" value="${p.pay_date||today()}"><label>البيان</label><input id="ps" value="${esc(p.description||'')}"><label>المدفوع (د.ك)</label><input id="pa" type="number" step="0.001" inputmode="decimal" value="${ep?(+p.paid||0):''}"><label>المنفذ (د.ك)</label><input id="pe" type="number" step="0.001" inputmode="decimal" value="${ep?(+p.executed||0):''}"><p><button onclick="psave()">${ep?'حفظ التعديل':'حفظ الدفعة'}</button> <button class="s" onclick="S.form=null;render()">إلغاء</button></p></div>`;
   }
-  const rows=S.pays.map(p=>`<div class="row"><div>${esc(p.description)}<div class="k">${p.pay_date||''}</div></div><div><div class="amt">مدفوع ${f3(p.paid)}</div><div class="k">منفذ ${f3(p.executed)}</div>${W()?`<a onclick="pedit('${p.id}')">تعديل</a> · <a class="no" onclick="pdel('${p.id}')">حذف</a>`:''}</div></div>`).join('')||'<div class="k">لا توجد دفعات بعد</div>';
+  const rows=[
+    ...S.pays.map(p=>({d:p.pay_date||'',h:`<div class="row"><div>${esc(p.description)}<div class="k">${p.pay_date||''}</div></div><div><div class="amt">مدفوع ${f3(p.paid)}</div><div class="k">منفذ ${f3(p.executed)}</div>${W()?`<a onclick="pedit('${p.id}')">تعديل</a> · <a class="no" onclick="pdel('${p.id}')">حذف</a>`:''}</div></div>`})),
+    ...S.E.filter(e=>e.contract_id===S.open).map(e=>({d:e.entry_date||'',h:`<div class="row"><div>${esc(e.description)}<div class="k">${e.entry_date||''} · من الحسابات</div></div><div><div class="amt">مدفوع ${f3(e.actual)}</div></div></div>`}))
+  ].sort((a,b)=>a.d<b.d?1:-1).map(r=>r.h).join('')||'<div class="k">لا توجد دفعات بعد</div>';
   return head+info+btns+form+`<div class="card">${rows}</div>`;
 }
 function efrm(){S.form={ec:1};render()}
