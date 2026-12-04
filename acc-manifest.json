@@ -4,7 +4,6 @@
  "start_url": "./v17.html",
  "scope": "./",
  "display": "standalone",
- "orientation": "portrait",
  "dir": "rtl",
  "lang": "ar",
  "background_color": "#ffffff",
@@ -23,7 +22,7 @@
    "purpose": "any"
   },
   {
-   "src": "acc-icon-512.png",
+   "src": "acc-maskable-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
