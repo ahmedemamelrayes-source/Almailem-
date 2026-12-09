@@ -1,5 +1,4 @@
-/* acc-addon2.js — متوافق مع v2.6 و v2.8 (يدمج مصروفات الحسابات العامة) */
-/* المكتب + الحساب الشخصي. يحتاج office_personal.sql */
+/* acc-addon2.js — متوافق مع v2.6 (يدمج مصروفات الحسابات العامة) */
 (function(){
   const H = esc, e3 = f3;
   const OC = ['إيجار','رواتب','كهرباء وماء','إنترنت واتصالات','مواصلات','أدوات مكتبية','أخرى'];
@@ -13,13 +12,11 @@
     if (_loading) return;
     _loading = true;
     try {
-      // 1. قراءة مصروفات المكتب المستقلة
       const a = await sb.from('office_entries').select('*').is('deleted_at', null).order('entry_date', {ascending:false});
       OF.miss = !!a.error;
       OF.err = a.error ? ('office_entries: ' + a.error.message) : '';
       OF.o = a.error ? [] : (a.data || []).map(x => ({...x, _src: 'ofc'}));
 
-      // 2. قراءة المصروفات العامة (بدون ربط) من شاشة الحسابات
       let eQuery = sb.from('expenses').select('*')
           .is('deleted_at', null)
           .is('contract_id', null)
@@ -38,13 +35,12 @@
               amount: x.actual,
               employee: null,
               kind: 'out',
-              _src: 'exp', // علامة إن ده جاي من شاشة الحسابات
+              _src: 'exp',
               _orig: x
           }));
           OF.o = [...OF.o, ...expItems];
       }
 
-      // ترتيب الدمج
       OF.o.sort((a,b) => (a.entry_date||'') < (b.entry_date||'') ? 1 : -1);
 
       OF.p = [];
@@ -109,15 +105,12 @@
     if (!date || isNaN(amt) || !desc) return alert('أكمل التاريخ والبيان والمبلغ');
 
     if (F._src === 'exp') {
-        // تحديث جدول المصروفات الرئيسي
         const o = {entry_date: date, month: date.slice(0,7), description: desc, actual: amt};
         const r = await sb.from('expenses').update(o).eq('id', F.id);
         if (err(r.error)) return;
-        // تحديث المصفوفة المحلية عشان تتحدث باقي الشاشات فوراً
         const idx = S.E.findIndex(x => x.id === F.id);
         if (idx > -1) Object.assign(S.E[idx], o);
     } else {
-        // تحديث جدول المكتب
         const o = {entry_date: date, category: $('#oc').value, description: desc, amount: amt};
         if (P) o.kind = $('#ok').value; else o.employee = ($('#oe').value || '').trim() || null;
         const id = F.id;
