@@ -13,6 +13,21 @@
 <title>نظام حسابات المكتب</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+
+<!-- كاشف الأخطاء -->
+<script>
+window.onerror = function(msg, url, line, col, error) {
+  document.body.innerHTML = '<div style="padding:20px; background:#b13a30; color:#fff; position:fixed; top:0; left:0; right:0; bottom:0; z-index:99999; font-family:monospace; direction:ltr; text-align:left; overflow:auto;">'
+    + '<h2>حدث خطأ:</h2>'
+    + '<p>' + msg + '</p>'
+    + '<p>السطر: ' + line + '</p>'
+    + '<pre style="white-space:pre-wrap;">' + (error ? error.stack : '') + '</pre>'
+    + '<button onclick="location.reload()" style="padding:10px 20px; margin-top:20px; font-size:16px; cursor:pointer;">إعادة تحميل</button>'
+    + '</div>';
+  return false;
+};
+</script>
+
 <style>
 :root{--b:#34607f;--bg:#f4f5f3;--c:#fff;--t:#1c2630;--m:#68757f;--ok:#1d7a4b;--no:#b13a30;--ln:#dfe2de}
 *{box-sizing:border-box}
@@ -135,21 +150,26 @@ async function rcup(t){
 function rcdone(){if(RC.del.length)sb.storage.from('receipts').remove(RC.del).catch(()=>{});RC.k=null;RC.up=false}
 
 async function load(){
-  const q=(t,o)=>{let r=sb.from(t).select('*').is('deleted_at',null);return o?r.order(o,{ascending:false}):r};
-  const [p,e,i,k,cs,st,me]=await Promise.all([
-    q('projects'),q('expenses','entry_date'),q('income','entry_date'),q('contractors'),
-    sb.from('v_contract_summary').select('*'),
-    sb.from('settings').select('*').maybeSingle(),
-    sb.from('profiles').select('*').eq('id',S.user.id).maybeSingle()]);
-  const [ca,ai,mt]=await Promise.all([bsel('custom_accounts',q=>q.order('created_at',{ascending:true})),bsel('account_items',q=>q.order('item_date',{ascending:true})),bsel('materials',q=>q.order('entry_date',{ascending:true}))]);
-  S.CA=ca.error?[]:(ca.data||[]);S.AI=ai.error?[]:(ai.data||[]);S.MT=mt.error?[]:(mt.data||[]);
-  const rcv=await bsel('receivables',q=>q.order('entry_date',{ascending:false}));S.RC=rcv.error?[]:(rcv.data||[]);
-  const dvq=await bsel('boq_divisions',q=>q.order('sort_order'));S.DV=dvq.error?[]:(dvq.data||[]);
-  const cdq=await sb.from('contracts').select('id,boq_division_id');HAS_BD=!cdq.error;S.CD=cdq.error?{}:Object.fromEntries((cdq.data||[]).map(c=>[c.id,c.boq_division_id]));
-  S.P=p.data||[];S.E=e.data||[];S.I=i.data||[];S.K=k.data||[];S.st=st.data||{};S.me=me.data;
-  S.CS=(cs.data||[]).map(c=>{const x=sum(S.E.filter(r=>r.contract_id===c.contract_id),'actual');return x?{...c,total_paid:(+c.total_paid||0)+x,remaining:(+c.remaining||0)-x}:c});
-  if(S.pid!=='all'&&!S.P.find(x=>x.id===S.pid))S.pid='all';
-  icons();render();
+  try {
+    const q=(t,o)=>{let r=sb.from(t).select('*').is('deleted_at',null);return o?r.order(o,{ascending:false}):r};
+    const [p,e,i,k,cs,st,me]=await Promise.all([
+      q('projects'),q('expenses','entry_date'),q('income','entry_date'),q('contractors'),
+      sb.from('v_contract_summary').select('*'),
+      sb.from('settings').select('*').maybeSingle(),
+      sb.from('profiles').select('*').eq('id',S.user.id).maybeSingle()]);
+    const [ca,ai,mt]=await Promise.all([bsel('custom_accounts',q=>q.order('created_at',{ascending:true})),bsel('account_items',q=>q.order('item_date',{ascending:true})),bsel('materials',q=>q.order('entry_date',{ascending:true}))]);
+    S.CA=ca.error?[]:(ca.data||[]);S.AI=ai.error?[]:(ai.data||[]);S.MT=mt.error?[]:(mt.data||[]);
+    const rcv=await bsel('receivables',q=>q.order('entry_date',{ascending:false}));S.RC=rcv.error?[]:(rcv.data||[]);
+    const dvq=await bsel('boq_divisions',q=>q.order('sort_order'));S.DV=dvq.error?[]:(dvq.data||[]);
+    const cdq=await sb.from('contracts').select('id,boq_division_id');HAS_BD=!cdq.error;S.CD=cdq.error?{}:Object.fromEntries((cdq.data||[]).map(c=>[c.id,c.boq_division_id]));
+    S.P=p.data||[];S.E=e.data||[];S.I=i.data||[];S.K=k.data||[];S.st=st.data||{};S.me=me.data;
+    S.CS=(cs.data||[]).map(c=>{const x=sum(S.E.filter(r=>r.contract_id===c.contract_id),'actual');return x?{...c,total_paid:(+c.total_paid||0)+x,remaining:(+c.remaining||0)-x}:c});
+    if(S.pid!=='all'&&!S.P.find(x=>x.id===S.pid))S.pid='all';
+    icons();render();
+  } catch(e) {
+    alert('خطأ أثناء تحميل البيانات: ' + e.message);
+    console.error(e);
+  }
 }
 let ICSRC='';
 function icons(src){
@@ -176,7 +196,7 @@ function render(){
      return;
   }
 
-  const T={home,acc,con,due:dues,boq,let:letr,rep,set,stm:()=>window.stmV?stmV():'',ofc:ofV},N=[['home','الرئيسية'],['acc','الحسابات'],['stm','كشف حساب'],['ofc','المكتب'],['con','المقاولين'],['due','المستحقات'],['boq','BOQ'],['let','الكتب'],['rep','التقارير'],['set','الإعدادات']];
+  const T={home,acc,con:con0,due:dues,boq,let:letr,rep,set,stm:()=>window.stmV?stmV():'',ofc:ofV},N=[['home','الرئيسية'],['acc','الحسابات'],['stm','كشف حساب'],['ofc','المكتب'],['con','المقاولين'],['due','المستحقات'],['boq','BOQ'],['let','الكتب'],['rep','التقارير'],['set','الإعدادات']];
   A.innerHTML=`<header><img src="${S.st.logo||DEF_LOGO}" alt=""><b>${esc(S.st.company_name||'نظام حسابات المكتب')}</b><select onchange="setP(this.value)" aria-label="المشروع"><option value="all">كل المشاريع</option>${S.P.map(p=>`<option value="${p.id}" ${p.id===S.pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select></header><main>${T[S.tab]()}</main><nav>${N.map(([k,l])=>`<button class="${S.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}</nav>`;
 }
 
@@ -510,7 +530,6 @@ async function ofDel(id, src){
   ofLoad();
 }
 
-/* ================= BOQ ================= */
 const BQ={q:'',open:{},form:null,ld:false,cmp:false,nolinks:false,src:[]};S.BD=[];S.BI=[];S.BL=[];let HAS_EQ=true;
 const bt=i=>i.is_fixed?(+i.fixed_amount||0):(+i.qty||0)*(+i.rate||0);
 async function bsel(t,fn){let r=await fn(sb.from(t).select('*').is('deleted_at',null));if(r.error&&/deleted_at/.test(r.error.message))r=await fn(sb.from(t).select('*'));return r}
@@ -848,7 +867,9 @@ async function idel(id){
 
 icons();
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('acc-sw.js').catch(()=>{})}catch(e){}
-sb.auth.getSession().then(({data})=>{S.user=data.session?data.session.user:null;S.user?load():render()});
+sb.auth.getSession().then(({data})=>{S.user=data.session?data.session.user:null;S.user?load():render()}).catch(e => {
+  alert('خطأ في الاتصال بالسيرفر: ' + e.message);
+});
 </script>
 </body>
 </html>
