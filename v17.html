@@ -185,8 +185,14 @@ function icons(src){
 
 function render(){
   const A=$('#app');
-  if(!S.form && !(window.MS && MS.form) && !(window.AS && AS.form) && !(window.OF && OF.form))RC.k=null;
+  
+  // 1. تعريف المتغيرات هنا أولاً لتجنب خطأ (Cannot access 'N' before initialization)
+  const T={home,acc,con:con0,due:dues,boq,let:letr,rep,set,stm:()=>window.stmV?stmV():'',ofc:ofV};
+  const N=[['home','الرئيسية'],['acc','الحسابات'],['stm','كشف حساب'],['ofc','المكتب'],['con','المقاولين'],['due','المستحقات'],['boq','BOQ'],['let','الكتب'],['rep','التقارير'],['set','الإعدادات']];
+
+  if(!S.form && !(window.MS && window.MS.form) && !(window.AS && window.AS.form) && !(window.OF && OF.form))RC.k=null;
   document.body.classList.toggle('lgn',!S.user);
+  
   if(!S.user){A.innerHTML=`<div class="lg"><div class="box"><div class="lgo"><img src="${(S.st&&S.st.logo)||DEF_LOGO}" alt=""></div><h2>تسجيل الدخول</h2><div class="co">${esc((S.st&&S.st.company_name)||'نظام حسابات المكتب')}</div><div class="ver">إصدار ${VER}</div><input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')$('#pw').focus()"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><button id="lb" onclick="login()">دخول</button><div class="er" id="le" role="alert"></div></div></div>`;return}
   if(!S.me||!S.me.active){A.innerHTML='<main><div class="card">حسابك غير مفعّل بعد. تواصل مع مدير النظام.<p><button onclick="out()">خروج</button></p></div></main>';return}
   
@@ -196,7 +202,6 @@ function render(){
      return;
   }
 
-  const T={home,acc,con:con0,due:dues,boq,let:letr,rep,set,stm:()=>window.stmV?stmV():'',ofc:ofV},N=[['home','الرئيسية'],['acc','الحسابات'],['stm','كشف حساب'],['ofc','المكتب'],['con','المقاولين'],['due','المستحقات'],['boq','BOQ'],['let','الكتب'],['rep','التقارير'],['set','الإعدادات']];
   A.innerHTML=`<header><img src="${S.st.logo||DEF_LOGO}" alt=""><b>${esc(S.st.company_name||'نظام حسابات المكتب')}</b><select onchange="setP(this.value)" aria-label="المشروع"><option value="all">كل المشاريع</option>${S.P.map(p=>`<option value="${p.id}" ${p.id===S.pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select></header><main>${T[S.tab]()}</main><nav>${N.map(([k,l])=>`<button class="${S.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}</nav>`;
 }
 
@@ -217,7 +222,7 @@ const lname=r=>r.contract_id?'مقاول: '+cname(r.contract_id):r.account_id?'�
 const allMT=()=>[...S.MT,...S.E.filter(e=>e.material_category!=null).map(e=>({id:e.id,project_id:e.project_id,entry_date:e.entry_date,category:e.material_category,description:e.description,amount:e.actual,receipts:e.receipts,fromExp:1}))];
 function lopts(pid,sel){
   const C=S.CS.filter(c=>c.project_id===pid),A=S.CA.filter(a=>a.project_id===pid);
-  return `<option value="">— بدون ربط (مصروف مكتب) —</option>${C.length?`<optgroup label="المقاولين">${C.map(c=>`<option value="c:${c.contract_id}" ${sel==='c:'+c.contract_id?'selected':''}>${esc(c.contractor_name||'(بدون اسم)')}${c.trade?' · '+esc(c.trade):''}</option>`).join('')}</optgroup>`:''}
+  return `<option value="">— بدون ربط (يُحسب في مصروفات المكتب) —</option>${C.length?`<optgroup label="المقاولين">${C.map(c=>`<option value="c:${c.contract_id}" ${sel==='c:'+c.contract_id?'selected':''}>${esc(c.contractor_name||'(بدون اسم)')}${c.trade?' · '+esc(c.trade):''}</option>`).join('')}</optgroup>`:''}
   <option value="m:" ${sel==='m:'?'selected':''}>مواد البناء</option>
   ${A.length?`<optgroup label="حسابات أخرى">${A.map(a=>`<option value="a:${a.id}" ${sel==='a:'+a.id?'selected':''}>${esc((a.name||'').trim())}</option>`).join('')}</optgroup>`:''}`;
 }
@@ -233,7 +238,7 @@ function acc(){
 }
 function form(){
   const ex=S.kind==='exp',r=S.form.r||{},dp=r.project_id||(S.pid!=='all'?S.pid:(S.P[0]||{}).id||'');
-  return `<div class="card"><label>المشروع</label><select id="fp" ${ex?'onchange="fpch()"':''}>${S.P.map(p=>`<option value="${p.id}" ${p.id===dp?'selected':''}>${esc(p.name)}</option>`).join('')}</select><label>التاريخ</label><input id="fd" type="date" value="${r.entry_date||today()}"><label>البيان</label><input id="fs" value="${esc(r.description)}"><label>${ex?'المبلغ الفعلي (د.ك)':'المبلغ (د.ك)'}</label><input id="fa" type="number" step="0.001" inputmode="decimal" value="${ex?(r.actual??''):(r.amount??'')}">${ex?`<label>الميزانية (د.ك) اختياري</label><input id="fb" type="number" step="0.001" inputmode="decimal" value="${r.budget??''}"><label>نوع البند</label><select id="fg"><option value="main" ${r.grp!=='supplement'?'selected':''}>أساسي</option><option value="supplement" ${r.grp==='supplement'?'selected':''}>ملحق</option></select>`:''}${ex&&HAS_BD?`<label>قسم BOQ (اختياري)</label><select id="fdv">${dopts(dp,r.boq_division_id)}</select>`:''}${ex?`<label>ربط بحساب (اختياري)</label><select id="fl" onchange="fltg()">${lopts(dp,lsel(r))}</select><div id="fmw" style="display:${lsel(r)==='m:'?'block':'none'}"><label>تصنيف المواد (حديد، خرسانة، طابوق...)</label><input id="fmc" list="fmcl" value="${esc(r.material_category||'')}"><datalist id="fmcl">${[...new Set(allMT().map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div class="k">لو اخترت مقاول أو مواد بناء أو حساب، المصروف يظهر هناك تلقائياً من غير ما تدخله مرتين.</div>`:`<label>النوع</label><select id="fk"><option value="cash" ${r.kind!=='pending'?'selected':''}>نقدي</option><option value="pending" ${r.kind==='pending'?'selected':''}>معلّق</option></select>`}${ex?rcw('e:'+(r.id||'new'),r.receipts):''}<p><button onclick="save()">حفظ</button> <button class="s" onclick="frm(null,1)">إلغاء</button></p></div>`;
+  return `<div class="card"><label>المشروع</label><select id="fp" ${ex?'onchange="fpch()"':''}>${S.P.map(p=>`<option value="${p.id}" ${p.id===dp?'selected':''}>${esc(p.name)}</option>`).join('')}</select><label>التاريخ</label><input id="fd" type="date" value="${r.entry_date||today()}"><label>البيان</label><input id="fs" value="${esc(r.description)}"><label>${ex?'المبلغ الفعلي (د.ك)':'المبلغ (د.ك)'}</label><input id="fa" type="number" step="0.001" inputmode="decimal" value="${ex?(r.actual??''):(r.amount??'')}">${ex?`<label>الميزانية (د.ك) اختياري</label><input id="fb" type="number" step="0.001" inputmode="decimal" value="${r.budget??''}"><label>نوع البند</label><select id="fg"><option value="main" ${r.grp!=='supplement'?'selected':''}>أساسي</option><option value="supplement" ${r.grp==='supplement'?'selected':''}>ملحق</option></select>`:''}${ex&&HAS_BD?`<label>قسم BOQ (اختياري)</label><select id="fdv">${dopts(dp,r.boq_division_id)}</select>`:''}${ex?`<label>ربط بحساب (اختياري)</label><select id="fl" onchange="fltg()">${lopts(dp,lsel(r))}</select><div id="fmw" style="display:${lsel(r)==='m:'?'block':'none'}"><label>تصنيف المواد (حديد، خرسانة، طابوق...)</label><input id="fmc" list="fmcl" value="${esc(r.material_category||'')}"><datalist id="fmcl">${[...new Set(allMT().map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div class="k">لو اخترت مقاول أو مواد بناء أو حساب، المصروف يظهر هناك تلقائياً. ولو سبته "بدون ربط"، هيتحسب كمصروف مكتب.</div>`:`<label>النوع</label><select id="fk"><option value="cash" ${r.kind!=='pending'?'selected':''}>نقدي</option><option value="pending" ${r.kind==='pending'?'selected':''}>معلّق</option></select>`}${ex?rcw('e:'+(r.id||'new'),r.receipts):''}<p><button onclick="save()">حفظ</button> <button class="s" onclick="frm(null,1)">إلغاء</button></p></div>`;
 }
 function frm(id,c){S.form=c?null:{id,r:id?(S.kind==='exp'?S.E:S.I).find(x=>x.id===id):null};render()}
 async function save(){
@@ -253,6 +258,7 @@ async function del(id){
 }
 
 function con0(){
+  if(S.open) return cdet();
   const cs=S.CS.filter(inP);
   return `<p>${W()?'<button onclick="cfrm()">إضافة عقد مقاول</button>':''}</p>${S.form?cform():''}${cs.map(c=>`<div class="card" onclick="opn('${c.contract_id}')"><b>${esc(c.contractor_name||'(بدون اسم)')}</b> <span class="k">${esc(c.trade||'')} · ${esc(c.project_name)}${S.CD[c.contract_id]?' · قسم: '+esc(dname(S.CD[c.contract_id])):''}</span><div class="g"><div><div class="k">قيمة العقد</div>${f3(c.contract_value)}</div><div><div class="k">المنفذ</div>${f3(c.total_executed)}</div><div><div class="k">المدفوع</div>${f3(c.total_paid)}</div><div><div class="k">المتبقي</div><span class="amt">${f3(c.remaining)}</span></div></div></div>`).join('')||'<div class="card k">لا توجد عقود في هذا المشروع. كل عقد يخص مشروعاً واحداً فقط.</div>'}`;
 }
