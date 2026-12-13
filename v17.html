@@ -197,7 +197,7 @@ function render(){
   document.body.classList.toggle('lgn',!S.user);
   
   if(!S.user){
-    A.innerHTML=`<div class="lg"><div class="box"><div class="lgo"><img src="${DEF_LOGO}" alt=""></div><h2>تسجيل الدخول</h2><div class="co">${esc((S.st&&S.st.company_name)||'نظام حسابات المكتب')}</div><div class="ver">إصدار ${VER}</div><input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')$('#pw').focus()"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><button id="lb" onclick="login()">دخول</button><div class="er" id="le" role="alert"></div></div></div>`;
+    A.innerHTML=`<div class="lg"><div class="box"><div class="lgo"><img src="${DEF_LOGO}" alt=""></div><h2>تسجيل الدخول</h2><div class="co">${esc((S.st&&S.st.company_name)||'مكتب عبدالهادي الميلم للاستشارات الهندسية')}</div><div class="ver">إصدار ${VER}</div><input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username" onkeydown="if(event.key==='Enter')$('#pw').focus()"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"><button id="lb" onclick="login()">دخول</button><div class="er" id="le" role="alert"></div></div></div>`;
     return;
   }
   
@@ -831,4 +831,4 @@ function dues(){
     pj=id=>`<label>المشروع</label><select id="dpj">${S.P.map(p=>`<option value="${p.id}" ${p.id===(id||(S.pid!=='all'?S.pid:''))?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`,
     can=`<button class="s" onclick="DU.form=null;render()">إلغاء</button>`;
   let fr='';
-  if(F&&F.k==='r'){const r=F.id?rc.find(x=>x.id===F.id)||{}:{};fr=`<div class="card"><label>الجهة / الاسم<
+  if(F&&F.k==='r'){const r=F.id?rc.find(x=>x.id===F.id)||{}:{};fr=`<div class="card
