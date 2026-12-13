@@ -80,8 +80,8 @@ body.lgn{background:#12181d;padding-bottom:0}
 const SB_URL='https://ugxavgsprxovsifzihqz.supabase.co',
       SB_KEY='sb_publishable_tRUJDDRxZfBMA9WnuB6zuQ_2nnho62X',
       VER='v2.8 · 2026-12-13';
-/* >>> هام: استبدل السطر التالي بسطر DEF_LOGO الأصلي من ملفك (الشعار الافتراضي). لو سبته كده هيظهر شعار فاضي لحد ما ترفع شعارك من الإعدادات <<< */
-const DEF_LOGO='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="148" height="260"><rect width="148" height="260" fill="white"/></svg>';
+let DEF_LOGO='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="148" height="260"><rect width="148" height="260" fill="white"/></svg>';
+try{DEF_LOGO=localStorage.getItem('logo_cache')||DEF_LOGO}catch(e){}
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s),
   esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
@@ -165,6 +165,7 @@ async function load(){
     const dvq=await bsel('boq_divisions',q=>q.order('sort_order'));S.DV=dvq.error?[]:(dvq.data||[]);
     const cdq=await sb.from('contracts').select('id,boq_division_id');HAS_BD=!cdq.error;S.CD=cdq.error?{}:Object.fromEntries((cdq.data||[]).map(c=>[c.id,c.boq_division_id]));
     S.P=p.data||[];S.E=e.data||[];S.I=i.data||[];S.K=k.data||[];S.st=st.data||{};S.me=me.data;
+    try{if(S.st&&S.st.logo)localStorage.setItem('logo_cache',S.st.logo)}catch(e){}
     S.CS=(cs.data||[]).map(c=>{const x=sum(S.E.filter(r=>r.contract_id===c.contract_id),'actual');return x?{...c,total_paid:(+c.total_paid||0)+x,remaining:(+c.remaining||0)-x}:c});
     if(S.pid!=='all'&&!S.P.find(x=>x.id===S.pid))S.pid='all';
     icons();render();
