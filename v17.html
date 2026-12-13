@@ -165,7 +165,7 @@ async function load(){
     const dvq=await bsel('boq_divisions',q=>q.order('sort_order'));S.DV=dvq.error?[]:(dvq.data||[]);
     const cdq=await sb.from('contracts').select('id,boq_division_id');HAS_BD=!cdq.error;S.CD=cdq.error?{}:Object.fromEntries((cdq.data||[]).map(c=>[c.id,c.boq_division_id]));
     S.P=p.data||[];S.E=e.data||[];S.I=i.data||[];S.K=k.data||[];S.st=st.data||{};S.me=me.data;
-    try{if(S.st&&S.st.logo)localStorage.setItem('logo_cache',S.st.logo)}catch(e){}
+    if(S.st&&S.st.logo){DEF_LOGO=S.st.logo; try{localStorage.setItem('logo', S.st.logo)}catch(e){}}
     S.CS=(cs.data||[]).map(c=>{const x=sum(S.E.filter(r=>r.contract_id===c.contract_id),'actual');return x?{...c,total_paid:(+c.total_paid||0)+x,remaining:(+c.remaining||0)-x}:c});
     if(S.pid!=='all'&&!S.P.find(x=>x.id===S.pid))S.pid='all';
     icons();render();
